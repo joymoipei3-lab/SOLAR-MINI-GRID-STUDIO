@@ -495,3 +495,5 @@ if st.session_state.get("calculated"):
 
 st.markdown('<div class="footer">Solar Mini-Grid Sizing Studio · MSc Electrical &amp; Electronics Engineering</div>',
             unsafe_allow_html=True)
+st.markdown("---")
+st.caption("Solar Mini-Grid Sizing Studio · Created by Joy Malia Moipei · 2026")
