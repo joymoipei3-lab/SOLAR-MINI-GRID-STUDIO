@@ -23,6 +23,42 @@ import vision
 
 st.set_page_config(page_title="Solar Mini-Grid Sizing Studio", page_icon="☀️", layout="wide")
 st.markdown(ui.CSS, unsafe_allow_html=True)
+st.markdown("""
+<style>
+@keyframes spin {from {transform: rotate(0deg);} to {transform: rotate(360deg);}}
+@keyframes flow {from {stroke-dashoffset: 24;} to {stroke-dashoffset: 0;}}
+@keyframes fadeUp {from {opacity: 0; transform: translateY(12px);} to {opacity: 1; transform: none;}}
+@keyframes pulse {0%,100% {opacity: .6;} 50% {opacity: 1;}}
+.sun-rays {transform-origin: 60px 70px; animation: spin 20s linear infinite;}
+.flow {stroke-dasharray: 6 6; animation: flow 1s linear infinite;}
+.glow {animation: pulse 2.5s ease-in-out infinite;}
+div[data-testid="stMetric"] {animation: fadeUp .6s ease both;}
+</style>
+<svg viewBox="0 0 640 140" width="100%" height="140" xmlns="http://www.w3.org/2000/svg">
+<g class="sun-rays" stroke="#f5a623" stroke-width="3" stroke-linecap="round">
+<line x1="60" y1="30" x2="60" y2="40"/>
+<line x1="60" y1="30" x2="60" y2="40" transform="rotate(45 60 70)"/>
+<line x1="60" y1="30" x2="60" y2="40" transform="rotate(90 60 70)"/>
+<line x1="60" y1="30" x2="60" y2="40" transform="rotate(135 60 70)"/>
+<line x1="60" y1="30" x2="60" y2="40" transform="rotate(180 60 70)"/>
+<line x1="60" y1="30" x2="60" y2="40" transform="rotate(225 60 70)"/>
+<line x1="60" y1="30" x2="60" y2="40" transform="rotate(270 60 70)"/>
+<line x1="60" y1="30" x2="60" y2="40" transform="rotate(315 60 70)"/>
+</g>
+<circle class="glow" cx="60" cy="70" r="18" fill="#f5a623"/>
+<line class="flow" x1="95" y1="70" x2="185" y2="70" stroke="#f5a623" stroke-width="3"/>
+<rect x="190" y="45" width="80" height="50" rx="4" fill="#2b6cb0"/>
+<line class="flow" x1="275" y1="70" x2="325" y2="70" stroke="#f5a623" stroke-width="3"/>
+<rect x="330" y="50" width="70" height="40" rx="4" fill="#2f9e44"/>
+<rect x="400" y="62" width="6" height="16" fill="#2f9e44"/>
+<line class="flow" x1="410" y1="70" x2="470" y2="70" stroke="#f5a623" stroke-width="3"/>
+<polygon points="475,70 515,38 555,70" fill="#e8590c"/>
+<rect x="485" y="70" width="60" height="32" fill="#e8590c"/>
+<g font-size="11" fill="#888" text-anchor="middle">
+<text x="60" y="125">Sun</text><text x="230" y="125">PV panels</text><text x="365" y="125">Battery</text><text x="515" y="125">Load</text>
+</g>
+</svg>
+""", unsafe_allow_html=True)
 
 
 def show(fn, *args, **kwargs):
