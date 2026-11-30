@@ -103,9 +103,11 @@ st.markdown(ui.hero(), unsafe_allow_html=True)
 # =========================== SIDEBAR ===========================
 with st.sidebar:
     st.header("⚙️ Settings")
-    api_key = st.text_input("Anthropic API key", type="password",
-                            value=os.environ.get("ANTHROPIC_API_KEY", ""),
-                            help="Needed for photo detection and the AI explainer only.")
+    import vision
+    api_key = st.text_input("Gemini API key (optional)", type="password",
+                            help="Leave empty to use the app's built-in key.")
+    if not api_key and vision.server_key_available():
+        api_key = "server"
     st.subheader("Technical assumptions")
     d = sizing.DEFAULT_ASSUMPTIONS
     batt_name = st.selectbox("Battery chemistry", list(economics.BATTERY_TYPES))
