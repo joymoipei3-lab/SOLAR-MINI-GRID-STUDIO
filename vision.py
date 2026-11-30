@@ -1,19 +1,25 @@
 """
-vision.py - Identify appliances from photos using a Claude vision model.
+vision.py - Identify appliances from photos and write AI explanations using
+Google Gemini (free tier available).
 
-Needs an Anthropic API key (ANTHROPIC_API_KEY environment variable, or
-entered in the app sidebar).
+API key (first one found is used):
+  1. the key typed in the app sidebar
+  2. GEMINI_API_KEY in Streamlit secrets (Settings -> Secrets on Streamlit Cloud)
+  3. GEMINI_API_KEY or GOOGLE_API_KEY environment variable
 """
-import base64
 import io
 import json
+import os
 import re
 
 from PIL import Image
 
 import appliance_db
 
-MODEL = "claude-sonnet-5-5"
+# Models are tried in this order until one works. If you get "model not found"
+# or quota errors, check https://aistudio.google.com/rate-limit for the model
+# names available to your free key and edit this list.
+MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
 
 PROMPT = """You are helping size a solar mini-grid. Look at each photo and identify
 the electrical appliances shown. For each distinct appliance type in a photo, give:
@@ -67,37 +73,61 @@ def finalise(items):
     return rows
 
 
+def _get_key(api_key=None):
+    """Typed key first, then the app's own secret, then environment variables."""
+    if api_key and api_key != "server":
+        return api_key
+    try:
+        import streamlit as st
+        key = st.secrets.get("GEMINI_API_KEY", "")
+        if key:
+            return key
+    except Exception:
+        pass
+    return os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
+
+
+def server_key_available():
+    """True if the app has its own key stored (secrets or environment)."""
+    return bool(_get_key(None))
+
+
+def _generate(contents, api_key=None):
+    """Send contents to Gemini, trying each model in MODELS until one works."""
+    from google import genai  # imported here so the rest of the app works without it
+
+    key = _get_key(api_key)
+    if not key:
+        raise RuntimeError("No Gemini API key found. Paste one in the sidebar.")
+    client = genai.Client(api_key=key)
+
+    last_error = None
+    for model in MODELS:
+        try:
+            reply = client.models.generate_content(model=model, contents=contents)
+            return reply.text or ""
+        except Exception as e:  # try the next model
+            last_error = e
+    raise RuntimeError(f"Gemini request failed: {last_error}")
+
+
 def identify_appliances(images, api_key=None):
     """images: list of raw image bytes. Returns a list of appliance row dicts."""
-    import anthropic  # imported here so the rest of the app works without it
+    from google.genai import types
 
-    client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
-
-    content = []
+    contents = []
     for i, raw in enumerate(images, start=1):
         jpg = prepare_image(raw)
-        content.append({"type": "text", "text": f"Photo {i}:"})
-        content.append({
-            "type": "image",
-            "source": {"type": "base64", "media_type": "image/jpeg",
-                       "data": base64.b64encode(jpg).decode()},
-        })
-    content.append({"type": "text", "text": PROMPT})
+        contents.append(f"Photo {i}:")
+        contents.append(types.Part.from_bytes(data=jpg, mime_type="image/jpeg"))
+    contents.append(PROMPT)
 
-    reply = client.messages.create(
-        model=MODEL,
-        max_tokens=1500,
-        messages=[{"role": "user", "content": content}],
-    )
-    text = "".join(b.text for b in reply.content if b.type == "text")
+    text = _generate(contents, api_key)
     return finalise(parse_response(text))
 
 
 def ai_explanation(results, assumptions, appliances, api_key=None, extra=None):
     """Plain-language design explanation written by the model."""
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
     prompt = (
         "You are a solar engineer explaining a mini-grid design to a community "
         "leader with no technical background. Using ONLY the numbers below, explain "
@@ -111,26 +141,15 @@ def ai_explanation(results, assumptions, appliances, api_key=None, extra=None):
         f"Results: {json.dumps(results)}\n"
         f"Extra context (site, reliability test, costs): {json.dumps(extra or {})}"
     )
-    reply = client.messages.create(
-        model=MODEL, max_tokens=900,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return "".join(b.text for b in reply.content if b.type == "text")
+    return _generate([prompt], api_key)
 
 
 def ai_ask(question, context, api_key=None):
     """Answer a follow-up question about the current design."""
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
     prompt = (
         "You are a solar mini-grid design assistant. Answer the question using ONLY the "
         "design data provided. If the data cannot answer it, say what is missing. Be concise "
         "(under 200 words), plain language, and never invent numbers.\n\n"
         f"Design data: {json.dumps(context)}\n\nQuestion: {question}"
     )
-    reply = client.messages.create(
-        model=MODEL, max_tokens=700,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return "".join(b.text for b in reply.content if b.type == "text")
+    return _generate([prompt], api_key)
